@@ -1,19 +1,19 @@
 # ⚡ Flow Recorder
 
-A Chrome extension that records API traffic, console errors, WebSockets and frontend user interactions, with screenshots and optional synced screen video. It lets you inspect, compare and export the results as JSON, HAR, HTML reports or Playwright/Cypress tests. Everything stays on your device.
+A browser extension (Chrome, Edge, Opera and Firefox) that records API traffic, console errors, WebSockets and frontend user interactions, with screenshots and optional synced screen video. It lets you inspect, compare and export the results as JSON, HAR, HTML reports or Playwright/Cypress tests. Everything stays on your device.
 
 ---
 
 ## Features
 
 **Recording**
-- **API recording**: requests and responses (URL, method, headers, body, status) via the Chrome Debugger API, with a **timing breakdown** (blocked, DNS, connect, send, TTFB, download), **transfer size**, protocol and redirects
+- **API recording**: requests and responses (URL, method, headers, body, status) via the Chrome Debugger API (Firefox: `webRequest`), with a **timing breakdown** (blocked, DNS, connect, send, TTFB, download), **transfer size**, protocol and redirects
 - **Console errors and exceptions**: `console.error`/`warn`, uncaught exceptions with stack traces, and browser warnings
 - **WebSockets and Server-Sent Events**: connections with up to 1,000 frames or events each
 - **FE recording**: clicks, form changes, route changes and Enter/Escape/Tab, each with a screenshot, a **click marker** on the screenshot, and **element identification** (CSS selector, `data-testid`, role, label)
 - **Screen recording synced with the flow**: start video plus API/FE recording together, then jump from any step to that moment in the video
 - **Domain allow-list**: record only the hosts you care about
-- **Keyboard shortcuts**: `Alt+Shift+A` (API), `Alt+Shift+F` (FE), `Alt+Shift+V` (viewer); change them at `chrome://extensions/shortcuts`
+- **Keyboard shortcuts**: `Alt+Shift+A` (API), `Alt+Shift+F` (FE), `Alt+Shift+V` (viewer); change them from the Settings page
 - **Recording history** in IndexedDB: recordings survive browser restarts, and a recording continues if Chrome restarts the extension's service worker
 
 **Flow Viewer**
@@ -44,6 +44,8 @@ A Chrome extension that records API traffic, console errors, WebSockets and fron
 ├── icons/                    # icon.svg source + 16/32/48/128 PNGs
 ├── js/
 │   ├── background.js         # Service worker: recording, debugger events, sessions, shortcuts
+│   ├── firefox-capture.js   # Firefox: stands in for chrome.debugger (webRequest + StreamFilter)
+│   ├── page-hook.js · page-bridge.js # Firefox: console and WebSocket capture in the page
 │   ├── history.js            # IndexedDB recording history (used by background.js)
 │   ├── content.js            # Injected into pages: interactions, selectors, route tracking
 │   ├── popup.js              # Popup UI
@@ -62,10 +64,12 @@ A Chrome extension that records API traffic, console errors, WebSockets and fron
 │   ├── base.css              # Design system: tokens (light + dark), buttons, switches, chips, badges
 │   ├── popup.css · viewer.css · options.css · legal.css
 ├── scripts/
+│   ├── package.mjs           # Builds the Chromium and Firefox ZIPs in dist/
 │   └── build-legal-pages.mjs # Regenerates html/privacy.html + html/terms.html
 ├── tests/
 │   ├── unit.test.mjs         # Pure-module tests
 │   ├── e2e.test.mjs          # Loads the extension in headless Chrome and records a test site
+│   ├── firefox.test.mjs      # The same for dist/firefox (needs FIREFOX_PATH)
 │   └── fixtures/site/        # Test site (HTTP, WebSocket, SSE, console errors, forms)
 ├── PRIVACY.md
 └── TERMS.md
@@ -80,6 +84,18 @@ A Chrome extension that records API traffic, console errors, WebSockets and fron
 3. Enable **Developer Mode** (top-right)
 4. Click **Load unpacked** and select the project root folder
 5. The ⚡ Flow Recorder icon appears in your toolbar. Pin it for quick access.
+
+**Firefox 142+**: run `node scripts/package.mjs`, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `dist/firefox/manifest.json`.
+
+### Packaging
+
+`node scripts/package.mjs` (needs `zip`) writes `dist/flow-recorder-v<version>.zip` for Chrome, Edge and Opera, and `dist/flow-recorder-firefox-v<version>.zip` for Firefox. The code is the same; only the manifest and the Firefox page hooks differ.
+
+### Firefox differences
+
+- Firefox has no `chrome.debugger`. `js/firefox-capture.js` emits the same events from `webRequest`, so recordings and exports have the same format. There is no "started debugging" banner.
+- DNS and connection times are included in the wait time, and the transfer size of compressed responses without a `Content-Length` is unknown.
+- Browser-generated console messages (such as CSP warnings) and messages logged before the recording started are not captured.
 
 ---
 
@@ -200,7 +216,8 @@ Events: `CLICK`, `DOUBLE_CLICK`, `CHANGE`, `INPUT_FINAL`, `KEYDOWN` (Enter/Escap
 
 | Permission | Reason |
 | --- | --- |
-| `debugger` | Read network, WebSocket/SSE and console events in the recorded tab |
+| `debugger` (Chromium) | Read network, WebSocket/SSE and console events in the recorded tab |
+| `webRequest`, `webRequestBlocking`, `webRequestFilterResponse`, `scripting` (Firefox) | The same, since Firefox has no `debugger` API |
 | `tabs`, `activeTab` | Find the tab to record and capture screenshots |
 | `storage` | Settings and recording status |
 | `downloads` | Save exports |
@@ -230,6 +247,7 @@ No npm install needed: tests use Node's built-in runner (Node 20+) and your loca
 node --test "tests/*.test.mjs"          # unit + end-to-end
 node --test tests/unit.test.mjs         # unit only (fast)
 CHROME_PATH=/path/to/chrome node --test tests/e2e.test.mjs
+node scripts/package.mjs && FIREFOX_PATH=/path/to/firefox node --test tests/firefox.test.mjs
 ```
 
 The e2e test loads the unpacked extension with `Extensions.loadUnpacked` over `--remote-debugging-pipe`, records the fixture site (HTTP, WebSocket, SSE, console errors, forms, SPA route change) and checks:

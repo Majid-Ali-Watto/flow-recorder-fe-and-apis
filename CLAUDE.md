@@ -2,7 +2,7 @@
 
 ## What this project is
 
-A Chrome Extension (Manifest V3) that records API network traffic and frontend user interactions, then displays them in a built-in Flow Viewer. No build step, no bundler, no framework.
+A browser extension (Manifest V3; Chrome, Edge, Opera and Firefox) that records API network traffic and frontend user interactions, then displays them in a built-in Flow Viewer. No build step, no bundler, no framework.
 
 ## Stack
 
@@ -16,6 +16,9 @@ A Chrome Extension (Manifest V3) that records API network traffic and frontend u
 | File | Role |
 |---|---|
 | `js/background.js` | Service worker — recording logic, debugger events (network, console, WebSocket, SSE), sessions, shortcuts |
+| `js/firefox-capture.js` | Firefox stand-in for `chrome.debugger`: same surface, same event names, built on `webRequest` + `StreamFilter`. `background.js` only talks to `debuggerApi` |
+| `js/page-hook.js`, `js/page-bridge.js` | Firefox only: console errors and WebSockets from the page world, over a private MessagePort; registered only during an API recording |
+| `scripts/package.mjs` | Builds `dist/chrome`, `dist/firefox` and their ZIPs; the Firefox manifest is derived from `manifest.json` here |
 | `js/history.js` | IndexedDB recording history (sessions + entries); used only by `background.js` |
 | `js/content.js` | Injected script — interaction/route tracking, element selectors, click points; idle unless its tab is recorded |
 | `js/options.js` | Settings page (domain allow-list, custom mask keys, console/WS capture, history) |
@@ -32,7 +35,7 @@ A Chrome Extension (Manifest V3) that records API network traffic and frontend u
 | `html/privacy.html`, `html/terms.html` | Generated from `PRIVACY.md` / `TERMS.md` by `node scripts/build-legal-pages.mjs` |
 | `styles/legal.css`, `styles/options.css` | Styles for the privacy/terms pages and the settings page |
 | `icons/` | `icon.svg` source + PNG sizes referenced by the manifest |
-| `tests/` | `node --test "tests/*.test.mjs"` — unit tests + headless-Chrome e2e (no npm) |
+| `tests/` | `node --test "tests/*.test.mjs"` — unit tests + headless-Chrome e2e (no npm); `firefox.test.mjs` tests `dist/firefox` when `FIREFOX_PATH` is set |
 | `styles/base.css` | Design system — colour tokens (dark default + light via `prefers-color-scheme` / `data-theme`), buttons, switches, chips, badges, details/JSON panels, footer. Every page loads it first. |
 | `js/theme-init.js`, `js/theme.js` | Classic script in `<head>` that applies the saved theme before paint; module with `mountThemeToggle(button)` (system → light → dark) |
 | `styles/popup.css` | Popup styles |
@@ -81,6 +84,7 @@ API entries may also carry `timing`, `transferSize`, `error`, `redirectedTo`, `s
 
 ## What NOT to do
 
+- Do not call `chrome.debugger` directly; use `debuggerApi`, and give any new event an equivalent in `firefox-capture.js`
 - Do not introduce a bundler, transpiler, or package.json dependencies
 - Do not use `innerHTML` to render content that needs event listeners — use DOM methods and append
 - Do not add inline `onclick` attributes

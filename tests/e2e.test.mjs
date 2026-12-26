@@ -4,16 +4,14 @@
 // Set CHROME_PATH to use a different Chrome binary. Skips if Chrome is missing.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { startServer } from "./fixtures/server.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const SITE = join(ROOT, "tests", "fixtures", "site");
 const CHROME = process.env.CHROME_PATH || "google-chrome";
 const haveChrome = spawnSync(CHROME, ["--version"]).status === 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,51 +49,6 @@ class Cdp {
     this.out.write(JSON.stringify(msg) + "\0");
     return new Promise((res, rej) => this.pending.set(id, { res, rej, method }));
   }
-}
-
-// ── Local test server (HTTP + WebSocket + SSE) ───────────────────────────────
-function startServer() {
-  const server = createServer((req, res) => {
-    const url = new URL(req.url, "http://x");
-    if (url.pathname === "/login") {
-      req.resume();
-      res.writeHead(201, { "Content-Type": "application/json" });
-      return res.end('{"ok":true,"session_id":"sess-secret"}');
-    }
-    if (url.pathname === "/events") {
-      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
-      res.write('data: {"token":"sse-secret","n":1}\n\n');
-      const t = setTimeout(() => res.write('event: tick\ndata: {"n":2}\n\n'), 200);
-      req.on("close", () => clearTimeout(t));
-      return;
-    }
-    const file = url.pathname === "/" || url.pathname === "/spa-route" ? "index.html" : url.pathname.slice(1);
-    try {
-      const body = readFileSync(join(SITE, file));
-      const type = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json" }[extname(file)] || "text/plain";
-      res.writeHead(200, { "Content-Type": type, "Access-Control-Allow-Origin": "*" });
-      res.end(body);
-    } catch {
-      res.writeHead(404);
-      res.end("not found");
-    }
-  });
-  const sockets = new Set();
-  server.on("upgrade", (req, socket) => {
-    sockets.add(socket);
-    socket.on("error", () => {});
-    socket.on("close", () => sockets.delete(socket));
-    const accept = createHash("sha1")
-      .update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
-      .digest("base64");
-    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-    const payload = Buffer.from('{"welcome":true,"token":"ws-secret"}');
-    socket.write(Buffer.concat([Buffer.from([0x81, payload.length]), payload]));
-    socket.on("data", () => {}); // ignore client frames
-  });
-  return new Promise((res) =>
-    server.listen(0, "127.0.0.1", () => res({ server, sockets, port: server.address().port })),
-  );
 }
 
 // ── Shared state ─────────────────────────────────────────────────────────────

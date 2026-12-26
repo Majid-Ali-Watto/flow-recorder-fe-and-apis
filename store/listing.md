@@ -1,8 +1,10 @@
 # Store listing
 
-Copy for the Chrome Web Store, Microsoft Edge Add-ons and Opera Add-ons. Upload
-`flow-recorder-v<version>.zip` from the GitHub release; the same ZIP works in all
-three. Firefox and Safari are not supported: they have no `chrome.debugger` API.
+Copy for the Chrome Web Store, Microsoft Edge Add-ons, Opera Add-ons and Firefox
+Add-ons (AMO). From the GitHub release (or `node scripts/package.mjs`), upload:
+
+- Chrome, Edge, Opera: `flow-recorder-v<version>.zip`
+- Firefox: `flow-recorder-firefox-v<version>.zip`
 
 ## Name
 
@@ -14,7 +16,7 @@ Record API traffic, console errors, WebSockets and user interactions locally; ex
 
 ## Category
 
-Developer Tools
+Developer Tools (AMO: Web Development)
 
 ## Description
 
@@ -46,8 +48,9 @@ Private by design: recording starts only when you press Start, only in the tab
 you choose, and everything stays on your device. Passwords, tokens and auth
 headers are masked by default.
 
-Chrome shows a "started debugging this browser" banner while API recording is
-on. This is expected: it is how Chrome lets the extension read network traffic.
+Chrome, Edge and Opera show a "started debugging this browser" banner while API
+recording is on. This is expected: it is how the browser lets the extension read
+network traffic. Firefox needs no banner.
 
 Source code: https://github.com/Majid-Ali-Watto/flow-recorder-fe-and-apis
 
@@ -84,6 +87,23 @@ starts a recording, so developers and testers can inspect and export them.
 - Remote code: no.
 - Privacy policy URL:
   https://github.com/Majid-Ali-Watto/flow-recorder-fe-and-apis/blob/master/PRIVACY.md
+
+## Firefox (AMO)
+
+- Add-on ID: `flow-recorder@majidev.netlify.app` (set in `scripts/package.mjs`).
+  Never change it after the first upload.
+- Data collection: none (declared in the manifest; nothing leaves the device).
+- Source code: not required (no minified or generated code).
+- `web-ext lint` reports two expected `innerHTML` warnings: a constant icon in
+  `js/theme.js` and escaped text in `js/viewer.js`.
+- Permission notes for the reviewer:
+  - `webRequest`, `webRequestBlocking`, `webRequestFilterResponse`: read the
+    requests and response bodies of the tab being recorded. Listeners exist only
+    during a recording, are limited to that tab, and pass all data through
+    unchanged. `webRequestBlocking` is needed because `filterResponseData` only
+    works from a blocking listener; nothing is blocked or modified.
+  - `scripting`: during a recording, registers `js/page-hook.js` and
+    `js/page-bridge.js` to report console errors and WebSocket messages.
 
 ## Notes for the reviewer
 

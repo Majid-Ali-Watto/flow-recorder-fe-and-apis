@@ -12,6 +12,7 @@ import {
   toHtmlReport,
   toPlaywright,
 } from "../js/exporters.js";
+import { createSseParser, headersToObject, requestBodyToText } from "../js/firefox-capture.js";
 import {
   combineFlows,
   highlightText,
@@ -241,4 +242,22 @@ test("diffFlows pairs requests and classifies them", () => {
   const changed = rows.find((r) => r.state === "changed");
   assert.equal(changed.statusA, 200);
   assert.equal(changed.statusB, 500);
+});
+
+test("createSseParser handles split chunks, CRLF, multi-line data and comments", () => {
+  const events = [];
+  const parse = createSseParser((e) => events.push(e));
+  for (const chunk of ["data: a\r", "\ndata: b\r\n\r", "\n: ping\n\nevent: tick\nid: 7\nda", "ta:c\n\ndata: unfinished"]) parse(chunk);
+  assert.deepEqual(events, [
+    { eventName: "message", eventId: "", data: "a\nb" },
+    { eventName: "tick", eventId: "7", data: "c" },
+  ]);
+});
+
+test("Firefox request bodies and headers become plain text and objects", () => {
+  const bytes = new TextEncoder().encode('{"name":"é"}');
+  assert.equal(requestBodyToText({ raw: [{ bytes: bytes.slice(0, 10).buffer }, { bytes: bytes.slice(10).buffer }] }), '{"name":"é"}');
+  assert.equal(requestBodyToText({ formData: { a: ["1", "2"], b: ["x y"] } }), "a=1&a=2&b=x+y");
+  assert.equal(requestBodyToText(null), null);
+  assert.deepEqual(headersToObject([{ name: "Vary", value: "a" }, { name: "Vary", value: "b" }]), { Vary: "a, b" });
 });

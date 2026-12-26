@@ -64,5 +64,6 @@ chrome.commands.getAll((commands) => {
 });
 
 document.getElementById("editShortcuts").addEventListener("click", () => {
-  chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
+  if (chrome.commands.openShortcutSettings) chrome.commands.openShortcutSettings(); // Firefox
+  else chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
 });

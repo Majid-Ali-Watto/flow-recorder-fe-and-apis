@@ -1,12 +1,14 @@
 // ==========================================================
 // FLOW RECORDER - BACKGROUND SERVICE WORKER
 //   1) API FLOW: network, console, WebSocket and SSE capture via chrome.debugger
+//                (Firefox: firefox-capture.js emits the same events)
 //   2) FE FLOW:  user interactions reported by content.js
 //
 // Recorded data lives in memory and (when "Keep history" is on) in the
 // extension's IndexedDB on this device. Nothing is sent anywhere.
 // ==========================================================
 
+import { createFirefoxDebugger } from "./firefox-capture.js";
 import * as history from "./history.js";
 import {
   DEFAULT_SETTINGS,
@@ -18,6 +20,8 @@ import {
   redactUrl,
   shouldIgnoreRequest,
 } from "./utils.js";
+
+const debuggerApi = chrome.debugger ?? createFirefoxDebugger({ wants: shouldRecordUrl });
 
 // ---------------- Limits ----------------
 const MAX_ENTRIES = 5000; // per flow
@@ -103,7 +107,7 @@ const ready = (async () => {
     const tabId = recordingState.apiTabId;
     let attached = false;
     try {
-      await chrome.debugger.sendCommand({ tabId }, "Network.enable", {});
+      await debuggerApi.sendCommand({ tabId }, "Network.enable", {});
       attached = true;
     } catch {
       // not attached any more
@@ -113,7 +117,7 @@ const ready = (async () => {
       isApiRecording = true;
       await enableDebuggerDomains(tabId);
     } else if (attached) {
-      chrome.debugger.detach({ tabId }).catch(() => {});
+      debuggerApi.detach({ tabId }).catch(() => {});
     }
   }
 
@@ -422,8 +426,8 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
 async function enableDebuggerDomains(tabId) {
   const target = { tabId };
   if (settings.captureConsole) {
-    await chrome.debugger.sendCommand(target, "Runtime.enable").catch(() => {});
-    await chrome.debugger.sendCommand(target, "Log.enable").catch(() => {});
+    await debuggerApi.sendCommand(target, "Runtime.enable").catch(() => {});
+    await debuggerApi.sendCommand(target, "Log.enable").catch(() => {});
   }
 }
 
@@ -432,19 +436,19 @@ async function startApiRecording(tabId) {
 
   const tab = await resolveTab(tabId);
   try {
-    await chrome.debugger.attach({ tabId: tab.id }, "1.3");
+    await debuggerApi.attach({ tabId: tab.id }, "1.3");
   } catch (err) {
     throw new Error(
-      `Cannot record this tab (${err?.message || err}). Browser pages and the Chrome Web Store cannot be recorded.`,
+      `Cannot record this tab (${err?.message || err}). Browser pages and extension stores cannot be recorded.`,
     );
   }
 
   try {
-    await chrome.debugger.sendCommand({ tabId: tab.id }, "Network.enable", {
+    await debuggerApi.sendCommand({ tabId: tab.id }, "Network.enable", {
       maxPostDataSize: 65536,
     });
   } catch (err) {
-    chrome.debugger.detach({ tabId: tab.id }).catch(() => {});
+    debuggerApi.detach({ tabId: tab.id }).catch(() => {});
     throw new Error(`Network.enable failed: ${err?.message || err}`);
   }
 
@@ -465,7 +469,7 @@ async function stopApiRecording() {
   isApiRecording = false;
   flushPendingStreams();
   maybeEndSession();
-  await chrome.debugger.detach({ tabId }).catch(() => {});
+  await debuggerApi.detach({ tabId }).catch(() => {});
   return { ok: true };
 }
 
@@ -478,7 +482,7 @@ function flushPendingStreams() {
 }
 
 // User clicked "Cancel" on the debugging banner, or the tab crashed/closed.
-chrome.debugger.onDetach.addListener(async (source) => {
+debuggerApi.onDetach.addListener(async (source) => {
   await ready;
   if (source.tabId === apiTabId && isApiRecording) {
     isApiRecording = false;
@@ -551,7 +555,7 @@ function shouldRecordUrl(url, type) {
   return !shouldIgnoreRequest(url, type) && matchesHostList(url, hostList);
 }
 
-chrome.debugger.onEvent.addListener(async (source, method, params) => {
+debuggerApi.onEvent.addListener(async (source, method, params) => {
   await ready;
   if (!isApiRecording || source.tabId !== apiTabId) return;
   const target = { tabId: source.tabId };
@@ -583,7 +587,7 @@ chrome.debugger.onEvent.addListener(async (source, method, params) => {
 
       // Large bodies are not inlined in the event; fetch them separately.
       if (req.hasPostData && req.postData == null) {
-        const res = await chrome.debugger
+        const res = await debuggerApi
           .sendCommand(target, "Network.getRequestPostData", { requestId: params.requestId })
           .catch(() => null);
         entry.request.postData = res?.postData ?? null;
@@ -629,7 +633,7 @@ chrome.debugger.onEvent.addListener(async (source, method, params) => {
       finishRequest(rec, params.timestamp);
       entry.transferSize = params.encodedDataLength ?? null;
 
-      const res = await chrome.debugger
+      const res = await debuggerApi
         .sendCommand(target, "Network.getResponseBody", { requestId: params.requestId })
         .catch(() => null); // not available for redirects, evicted bodies, etc.
       if (res) {
@@ -637,7 +641,7 @@ chrome.debugger.onEvent.addListener(async (source, method, params) => {
         entry.responseBody = limited.base64 ? limited.body : mask.body(limited.body);
         entry.responseBodyBase64 = !!limited.base64;
         if (limited.truncated) entry.responseBodyTruncated = true;
-        entry.responseSize = typeof res.body === "string" ? res.body.length : null;
+        entry.responseSize = res.size ?? (typeof res.body === "string" ? res.body.length : null);
       }
 
       if (settings.captureApiScreenshots && !entry.screenshot) {

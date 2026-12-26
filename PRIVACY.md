@@ -1,9 +1,9 @@
 # Flow Recorder — Privacy Policy
 
-**Effective date:** 21 November 2026
+**Effective date:** 26 December 2026
 **Developer:** Majid Ali, Full Stack Web Developer — [majidev.netlify.app](https://majidev.netlify.app) · [github.com/Majid-Ali-Watto](https://github.com/Majid-Ali-Watto)
 
-Flow Recorder is a Chrome extension for developers and testers. It records network traffic and page interactions in a browser tab **only when you start a recording**, and keeps everything on your device.
+Flow Recorder is a browser extension (Chrome, Edge, Opera and Firefox) for developers and testers. It records network traffic and page interactions in a browser tab **only when you start a recording**, and keeps everything on your device.
 
 ## The short version
 
@@ -19,7 +19,7 @@ Flow Recorder is a Chrome extension for developers and testers. It records netwo
 | --- | --- | --- |
 | **API recording** | "Start API Recording" or `Alt+Shift+A` | For the one tab you chose: request URL, method, request body, response status, MIME type, response body, timing breakdown, transfer size, protocol, server IP address, and the URL of the page that made the request. Also, unless turned off in Settings: console errors and warnings, uncaught JavaScript exceptions (message, file location, stack trace), WebSocket connections with up to 1,000 frames each, and Server-Sent Events. Request/response headers only if you turn those toggles on. A screenshot after each request only if "Capture API Screenshot" is on. If you set "Only record these hosts", requests to other hosts are ignored. |
 | **FE recording** | "Start FE Recording" or `Alt+Shift+F` | For the one tab you chose: clicks (including where on the screen you clicked), double-clicks, form changes, scrolls, Enter/Escape/Tab key presses, route changes and page loads, short element text (up to 100 characters), values of non-sensitive form fields (up to 200 characters), identifying attributes of the element you used (tag, id, name, role, label, placeholder, `data-testid`, and a CSS selector), the page URL, and a screenshot of that tab at each step. |
-| **Screen recording** | "Start Screen Recording" | Video (and audio if you allow it) of the tab, window or screen you pick in Chrome's sharing dialog. Optionally it also starts API and FE recording of a tab you select, and stores the video start time so the viewer can jump to each step. |
+| **Screen recording** | "Start Screen Recording" | Video (and audio if you allow it) of the tab, window or screen you pick in the browser's sharing dialog. Optionally it also starts API and FE recording of a tab you select, and stores the video start time so the viewer can jump to each step. |
 
 What Flow Recorder **does not** do:
 
@@ -36,10 +36,10 @@ The **Mask Secrets** setting is on by default. It replaces `Authorization`, `Coo
 
 | Data | Location | How long |
 | --- | --- | --- |
-| Current recording | Memory of the extension's background worker | Until you click **Clear All Data**, start a new recording, disable or remove the extension, or close Chrome |
+| Current recording | Memory of the extension's background worker | Until you click **Clear All Data**, start a new recording, disable or remove the extension, or close the browser |
 | Recording history (when **Keep history** is on, the default) | The extension's IndexedDB storage on your device | The newest 20 recordings by default (adjustable 1–100). Older ones are deleted automatically. Delete individual recordings in the viewer, or everything with **Clear All Data** or **Settings → Delete all saved history**. Removing the extension deletes it too. |
 | Settings | `chrome.storage.local` on your device | Until you change them or remove the extension |
-| Recording status (which tab is being recorded, last session id) | `chrome.storage.session` on your device | Cleared when Chrome closes |
+| Recording status (which tab is being recorded, last session id) | `chrome.storage.session` on your device | Cleared when the browser closes |
 | Exported files (`.json`, `.har`, `.html` reports, generated test scripts, `.webm` video) | Your Downloads folder | Until you delete them |
 
 Exported files can contain sensitive information from the pages you recorded, such as personal data, session tokens (if masking is off), console messages and screenshots. HTML reports embed screenshots, and generated Playwright/Cypress tests contain the form values you typed (except masked fields). You control those files and are responsible for storing and sharing them safely.
@@ -50,7 +50,8 @@ The video you load into the viewer to sync with a recording is opened locally in
 
 | Permission | Why |
 | --- | --- |
-| `debugger` | Reads network requests and responses, WebSocket/SSE messages and console errors in the tab you are API-recording. Chrome shows a "started debugging this browser" banner while it is active. |
+| `debugger` (Chrome, Edge, Opera) | Reads network requests and responses, WebSocket/SSE messages and console errors in the tab you are API-recording. Chrome shows a "started debugging this browser" banner while it is active. |
+| `webRequest`, `webRequestBlocking`, `webRequestFilterResponse`, `scripting` (Firefox) | Do the same job in Firefox, which has no `debugger` permission. They read, and never change or block, the requests and responses of the tab you are API-recording. While a recording runs, a small script reports console errors and WebSocket messages from that tab; in other tabs it switches itself off. |
 | `tabs`, `activeTab` | Finds the tab you want to record and takes screenshots of it. |
 | Access to all sites (`<all_urls>`) and a content script on all pages | Lets you record any site you are testing, and lets the content script report interactions in the recorded tab. On tabs that are not being recorded, the content script does nothing and sends nothing. |
 | `storage` | Saves your settings and the current recording status. (Recording history uses the extension's built-in IndexedDB storage, which needs no permission.) |
