@@ -114,7 +114,11 @@ async function stopFlowRecordings() {
 
 startBtn.addEventListener("click", async () => {
   try {
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    // Chrome's voice-call filters would make the sound mono and fade out music.
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
   } catch (err) {
     setStatus(
       err?.name === "NotAllowedError"

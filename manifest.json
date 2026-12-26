@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Flow Recorder",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "Record API traffic, console errors, WebSockets and user interactions locally; export HAR, reports and Playwright/Cypress tests.",
   "homepage_url": "https://github.com/Majid-Ali-Watto/flow-recorder-fe-and-apis",
   "icons": {
