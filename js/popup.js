@@ -41,6 +41,7 @@ const feToggle = document.getElementById("feToggle");
 const bothToggle = document.getElementById("bothToggle");
 const screenRecordToggle = document.getElementById("screenRecordToggle");
 const clearDataBtn = document.getElementById("clearData");
+const clearDialog = document.getElementById("clearDialog");
 const messageEl = document.getElementById("popupMessage");
 
 let apiRecording = false;
@@ -133,17 +134,20 @@ bothToggle.addEventListener("click", async () => {
   await syncState();
 });
 
-document.getElementById("openViewer").addEventListener("click", () => {
-  chrome.tabs.create({
+// Firefox keeps the popup open over a new tab, so close it here.
+document.getElementById("openViewer").addEventListener("click", async () => {
+  await chrome.tabs.create({
     url: chrome.runtime.getURL("html/viewer.html?source=live"),
   });
+  window.close();
 });
 
 screenRecordToggle.addEventListener("click", async () => {
   // Pre-select the tab the user was on, so the recorder can also capture it.
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const query = tab?.id ? `?tabId=${tab.id}` : "";
-  chrome.tabs.create({ url: chrome.runtime.getURL(`html/recorder.html${query}`) });
+  await chrome.tabs.create({ url: chrome.runtime.getURL(`html/recorder.html${query}`) });
+  window.close();
 });
 
 document.getElementById("exportData").addEventListener("click", async () => {
@@ -155,12 +159,19 @@ document.getElementById("exportData").addEventListener("click", async () => {
   showMessage(api || fe ? "Recording exported to Downloads." : "Nothing recorded yet.", "info");
 });
 
-document.getElementById("openSettings").addEventListener("click", () => {
-  chrome.runtime.openOptionsPage();
+document.getElementById("openSettings").addEventListener("click", async () => {
+  await chrome.runtime.openOptionsPage();
+  window.close();
 });
 
-clearDataBtn.addEventListener("click", async () => {
-  if (!confirm("Delete the current recording and all saved history from this device?")) return;
+// Not confirm(): Firefox draws it wider than the popup and cuts off its OK button.
+clearDataBtn.addEventListener("click", () => {
+  clearDialog.returnValue = "";
+  clearDialog.showModal();
+});
+
+clearDialog.addEventListener("close", async () => {
+  if (clearDialog.returnValue !== "delete") return;
   const res = await send("CLEAR_DATA");
   if (res) {
     showMessage("All recorded data deleted.", "info");

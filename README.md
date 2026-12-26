@@ -94,6 +94,7 @@ A browser extension (Chrome, Edge, Opera and Firefox) that records API traffic, 
 ### Firefox differences
 
 - Firefox has no `chrome.debugger`. `js/firefox-capture.js` emits the same events from `webRequest`, so recordings and exports have the same format. There is no "started debugging" banner.
+- Firefox doesn't share sound with the screen, so its videos are silent. After **Block** in the sharing prompt, reload the recorder page to be asked again.
 - DNS and connection times are included in the wait time, and the transfer size of compressed responses without a `Content-Length` is unknown.
 - Browser-generated console messages (such as CSP warnings) and messages logged before the recording started are not captured.
 

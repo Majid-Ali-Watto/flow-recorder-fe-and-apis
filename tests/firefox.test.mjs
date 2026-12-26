@@ -5,7 +5,7 @@
 // plain build with: npx @puppeteer/browsers install firefox@stable
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -106,6 +106,8 @@ before(async () => {
   const prefs = {
     "marionette.port": port,
     "extensions.webextensions.uuids": JSON.stringify({ [ADDON_ID]: UUID }),
+    "browser.download.folderList": 2,
+    "browser.download.dir": profile,
     "browser.shell.checkDefaultBrowser": false,
     "browser.aboutwelcome.enabled": false,
     "datareporting.policy.dataSubmissionEnabled": false,
@@ -318,4 +320,27 @@ run("viewer, exports, popup and other pages work", async () => {
   assert.equal(downloaded, true);
   const recorder = await openExtensionPage("html/recorder.html");
   assert.ok((await evaluate(recorder, () => document.getElementById("tabSelect").options.length)) >= 2);
+});
+
+run("a screen video is saved", async () => {
+  const recorder = await openExtensionPage("html/recorder.html");
+  await use(recorder);
+  // Headless Firefox has no screen: share a moving canvas, video only like the real prompt.
+  const state = await evaluate(recorder, async () => {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    setInterval(() => { ctx.fillStyle = `hsl(${Date.now() % 360} 80% 50%)`; ctx.fillRect(0, 0, 300, 150); }, 50);
+    navigator.mediaDevices.getDisplayMedia = async () => canvas.captureStream(20);
+    document.getElementById("tabSelect").value = "";
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    document.getElementById("start").click();
+    await wait(2000);
+    const during = document.getElementById("recState").textContent;
+    document.getElementById("stop").click();
+    await wait(1500);
+    return [during, document.getElementById("recState").textContent];
+  });
+  assert.deepEqual(state, ["Recording", "Ready to record"]);
+  const video = readdirSync(profile).find((name) => name.endsWith(".webm"));
+  assert.ok(video && statSync(join(profile, video)).size > 1000, "video file saved");
 });

@@ -73,8 +73,11 @@ async function send(action, extra = {}) {
 }
 
 // ── Recording ────────────────────────────────────────────────────────────────
+// Name an audio codec only when there is audio: Firefox shares none, and there a
+// recorder that waits for it never produces a file.
 function pickMimeType() {
-  const candidates = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+  const audio = stream.getAudioTracks().length ? ",opus" : "";
+  const candidates = [`video/webm;codecs=vp9${audio}`, `video/webm;codecs=vp8${audio}`, "video/webm"];
   return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || "";
 }
 
@@ -115,7 +118,7 @@ startBtn.addEventListener("click", async () => {
   } catch (err) {
     setStatus(
       err?.name === "NotAllowedError"
-        ? "Screen sharing was cancelled."
+        ? "Screen sharing was cancelled. If the browser doesn't ask again, reload this page."
         : `Could not start recording: ${err?.message || err}`,
     );
     return;
